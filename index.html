@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zufalls-Reel</title>
+<style>
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         font-family:system-ui,sans-serif; background:#111; color:#eee; text-align:center; padding:0 1rem; }
+  a { color:#111; background:#eee; padding:.9rem 1.6rem; border-radius:999px; text-decoration:none; font-weight:600; }
+</style>
+</head>
+<body>
+<p id="status">Reel wird geöffnet …</p>
+<a id="link" href="#" hidden>Reel öffnen</a>
+
+<script>
+let links = []; // wird aus links.txt geladen
+
+function oeffnen() {
+  if (links.length === 0) {
+    document.getElementById("status").textContent = "Keine Links in links.txt gefunden.";
+    return;
+  }
+  // Nicht zweimal hintereinander dasselbe Reel
+  let letztes = null;
+  try { letztes = localStorage.getItem("letztesReel"); } catch (e) {}
+  const auswahl = links.filter(l => l !== letztes);
+  const pool = auswahl.length ? auswahl : links;
+  const ziel = pool[Math.floor(Math.random() * pool.length)];
+  try { localStorage.setItem("letztesReel", ziel); } catch (e) {}
+
+  const knopf = document.getElementById("link");
+  knopf.href = ziel;      // Ersatz, falls die Weiterleitung nicht klappt
+  knopf.hidden = false;
+  location.replace(ziel); // replace: "Zurück" landet nicht wieder in der Weiterleitung
+}
+
+async function laden() {
+  try {
+    const antwort = await fetch("links.txt", { cache: "no-store" });
+    if (!antwort.ok) throw new Error(antwort.status);
+    const text = await antwort.text();
+    // Zieht alle Instagram-Links aus dem Text und macht aus /reels/ ein /reel/
+    const treffer = text.matchAll(/instagram\.com\/(p|reels?)\/([\w-]+)/g);
+    links = [...new Set([...treffer].map(t =>
+      "https://www.instagram.com/" + (t[1] === "p" ? "p" : "reel") + "/" + t[2] + "/"))];
+    oeffnen();
+  } catch (e) {
+    document.getElementById("status").textContent = "links.txt konnte nicht geladen werden.";
+  }
+}
+
+// pageshow läuft auch, wenn die Seite aus dem Zurück-Cache kommt
+window.addEventListener("pageshow", laden);
+</script>
+</body>
+</html>
